@@ -8,8 +8,14 @@ module.exports = {
     entry: path.join(ROOT, '/main.ts'),
     output: {
         filename: 'main.js',
-        path: DEST
+        path: DEST,
+        publicPath: '/dist/'
         //path: __dirname
+    },
+    devServer: {
+        static: {
+            directory: __dirname
+        }
     },
     module: {
         rules: [
