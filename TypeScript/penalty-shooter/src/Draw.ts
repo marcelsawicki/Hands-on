@@ -3,6 +3,7 @@ import Point2d from "./Point2d";
 import Point from "./Point3d";
 import Pointfactory from "./PointFactory";
 export default class Draw {
+	private fieldImage: HTMLImageElement | null = null;
 
 DrawGate(context: CanvasRenderingContext2D) {
 	let d: number = 500;
@@ -98,12 +99,20 @@ public async DrawField(context:CanvasRenderingContext2D, canvas: HTMLCanvasEleme
 	context.globalCompositeOperation = 'destination-over';
     let fieldImage = new Image();
     fieldImage.src = 'gate1.png';
-    await new Promise(r => fieldImage.onload=r);
+    await new Promise<void>((resolve, reject) => {
+		fieldImage.onload = () => resolve();
+		fieldImage.onerror = () => reject(new Error('Failed to load gate1.png'));
+	});
+	this.fieldImage = fieldImage;
     context.drawImage(fieldImage, 0, 0, 640, 480);
 	context.globalCompositeOperation = 'source-over';
     }
 
 public Shoot(context: CanvasRenderingContext2D, messanger: Message, rzut_ukosny_kat: number, rzut_ukosny_predkosc_poczatkowa: number, kat_horizontal: number ) {
+	const fieldImage = this.fieldImage;
+	if (fieldImage === null) {
+		throw new Error('The field must be loaded before shooting.');
+	}
 	let d: number = 500;
 	let animate: number = 0;
 	let pilka: Point = new Point(400,400,0,d)
@@ -111,15 +120,10 @@ public Shoot(context: CanvasRenderingContext2D, messanger: Message, rzut_ukosny_
 	//pilka.RotateOY(25)
 	let xe : number;
 	let ye: number;
-	let old_xe: number;
-	let old_ye: number;
 	let rzut_ukosny:number =0;
+	let goalScored = false;
 
-		setInterval(() => {				
-			if(old_xe !=null && old_ye !=null)
-			{
-				this.DrawBall(context, old_xe, old_ye, 'rgba(40, 191, 63, 1)',5);
-			}
+		let intervalId = window.setInterval(() => {
 			animate++;
 			pilka.SetZ(pilka.GetZ()+animate);
 			rzut_ukosny=Math.tan(rzut_ukosny_kat*Math.PI/180)*pilka.GetZ()-(((9.81/(2*Math.pow(rzut_ukosny_predkosc_poczatkowa,2)*Math.pow(Math.cos(rzut_ukosny_kat*Math.PI/180),2))))*Math.pow(pilka.GetZ(),2));		
@@ -128,31 +132,36 @@ public Shoot(context: CanvasRenderingContext2D, messanger: Message, rzut_ukosny_
 
 			xe=Pointfactory.GetFromPoint3d(pilka,korekta_x,50).x;
 			ye=Pointfactory.GetFromPoint3d(pilka,125,50).y
+			context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+			context.drawImage(fieldImage, 0, 0, 640, 480);
+			this.DrawGate(context);
 			this.DrawBall(context, xe, ye, 'rgba(255, 255, 255, 1)',4);
 			//this.DrawPoint(context, xe, ye, 'white');
 			console.log(`(x,y,z) = ${pilka._x}, ${pilka._y}, ${pilka._z}`)
 			console.log(`(x,y) = ${Pointfactory.GetFromPoint3d(pilka,korekta_x,50).x}, ${Pointfactory.GetFromPoint3d(pilka,korekta_x,50).y}`)
 			messanger.ShowMessage(`(x,y,z) / (rzut ukosny)= ${pilka._x}, ${pilka._y}, ${pilka._z} / ${rzut_ukosny}`);
-			if(pilka._x>436 && pilka._y < 390 && pilka._y > 380)
+			if(!goalScored && pilka._x>436 && pilka._y < 390 && pilka._y > 380)
 			{
-				this.DrawGoal(context);
+				goalScored = true;
 				messanger.ShowMessage(`Goal!`);
+			}
+			if (goalScored) {
+				this.DrawGoal(context);
 			}
 			messanger.ShowMessage(`(x,y) = ${xe}, ${ye}`)
 				if(rzut_ukosny<0)
 				{
-					clearInterval(1);
+					window.clearInterval(intervalId);
 					console.log("exit");
+					return;
 				}
 
 				if(pilka._z<0)
 				{
-					clearInterval(1);
+					window.clearInterval(intervalId);
 					console.log("exit ball on field");
+					return;
 				}
-			old_xe = xe;
-			old_ye = ye;
-			this.DrawGate(context);
 	  }, 5);
 	  
 }
